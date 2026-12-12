@@ -22,7 +22,7 @@ SILENCE_TOKENS = {"[SILENCE]", "[静默]", "[IGNORE]", "[PASS]", "[NO_REPLY]"}
     "astrbot_plugin_extra_wake_tracker",
     "zjj1280637679-ship-it",
     "AstrBot 动态额外唤醒词与关注用户发言追踪插件",
-    "1.0.0",
+    "1.1.1",
     "https://github.com/zjj1280637679-ship-it/astrbot_plugin_extra_wake_tracker",
 )
 class ExtraWakeTrackerPlugin(Star):
@@ -34,6 +34,25 @@ class ExtraWakeTrackerPlugin(Star):
     - 支持聊天前缀指令管理。
     """
 
+    @staticmethod
+    def _get_astrbot_config(context: Context, umo: Optional[str] = None) -> Dict[str, Any]:
+        """兼容 AstrBot v4.30+ (context.get_config) 与旧版/测试桩 (context.astrbot_config)"""
+        try:
+            get_cfg = getattr(context, "get_config", None)
+            if callable(get_cfg):
+                cfg = get_cfg(umo) if umo is not None else get_cfg()
+                if cfg:
+                    return cfg
+        except Exception:
+            pass
+        try:
+            legacy_cfg = getattr(context, "astrbot_config", None)
+            if legacy_cfg:
+                return legacy_cfg
+        except Exception:
+            pass
+        return {}
+
     def __init__(self, context: Context, config: Optional[Dict[str, Any]] = None):
         super().__init__(context)
         self.config = config or {}
@@ -41,10 +60,8 @@ class ExtraWakeTrackerPlugin(Star):
         # 1. 获取并锁定基础配置自带的唤醒词（只读保护）
         base_wake = []
         try:
-            if hasattr(context, "astrbot_config") and context.astrbot_config:
-                base_wake = list(context.astrbot_config.get("wake_prefix", ["/"]))
-            else:
-                base_wake = ["/"]
+            astrbot_cfg = self._get_astrbot_config(context)
+            base_wake = list(astrbot_cfg.get("wake_prefix", ["/"])) if astrbot_cfg else ["/"]
         except Exception:
             base_wake = ["/"]
 
@@ -309,11 +326,19 @@ class ExtraWakeTrackerPlugin(Star):
     def _check_admin_perm(self, event: AstrMessageEvent) -> bool:
         if not self.admin_only_command:
             return True
+        try:
+            is_admin_fn = getattr(event, "is_admin", None)
+            if callable(is_admin_fn) and is_admin_fn() is True:
+                return True
+        except Exception:
+            pass
         sender = str(event.get_sender_id() or "")
         admins = []
         try:
-            if hasattr(self.context, "astrbot_config") and self.context.astrbot_config:
-                admins = [str(a) for a in self.context.astrbot_config.get("admins_id", [])]
+            umo = getattr(event, "unified_msg_origin", None)
+            astrbot_cfg = self._get_astrbot_config(self.context, umo=umo)
+            if astrbot_cfg:
+                admins = [str(a) for a in astrbot_cfg.get("admins_id", [])]
         except Exception:
             pass
         return sender in admins

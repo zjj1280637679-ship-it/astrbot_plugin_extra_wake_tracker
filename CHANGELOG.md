@@ -2,6 +2,12 @@
 
 本文件记录 `astrbot_plugin_extra_wake_tracker` 插件的所有重要更新。
 
+## [1.1.1] - 2026-12-12
+
+### 🐛 AstrBot v4.30+ 兼容性修复
+- **修复系统唤醒词保护失效问题**：兼容 AstrBot v4.30+ 的 `context.get_config()` 接口（同时回退兼容旧版 `context.astrbot_config`），确保自定义系统唤醒词（如中文前缀）正确纳入只读保护列表。
+- **修复管理员权限校验失效问题**：`_check_admin_perm` 改为优先使用 `event.is_admin()` 与 `context.get_config(umo)` 读取 `admins_id`，解决开启 `admin_only_command` 时管理员被误拒的问题。
+
 ## [1.1.0] - 2026-11-10
 
 ### 💡 核心规范演进与自由度重构 (LLM Freedom & Standardized Specifications)
